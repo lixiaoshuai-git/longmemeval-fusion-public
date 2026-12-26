@@ -200,11 +200,47 @@ textarea#input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,23
         <option value="qwen-plus"></option>
       </datalist>
     </div>
+    <p class="hint" style="font-size:12px;line-height:1.7">
+      · 兼容标准 OpenAI 接口：自动探测是否支持 <code>thinking</code> 参数，遇到 400 参数拒绝会自动去掉重试。<br>
+      · <strong>换模型/换端点会自动隔离缓存</strong>，不会串用上一个模型抽取的记忆。<br>
+      · 建议用 <strong>glm-5.2 / GPT-4o 同级或以上</strong>的模型；1.5B–3B 等小模型抽取事实和理解意图容易出错。<br>
+      · 推理模型（思考链较长）首次响应会慢一些，系统已自动预留思考 token 预算。
+    </p>
     <div id="testResult"></div>
     <div class="modal-actions">
       <button class="btn" id="closeCfgBtn">关闭</button>
       <button class="btn teal" id="testCfgBtn">测试连接</button>
       <button class="btn primary" id="saveCfgBtn">保存并使用</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="forgetMask">
+  <div class="modal">
+    <h3>整理旧记忆</h3>
+    <p class="hint">软归档只会把不再常用的旧记忆移出当前召回，<strong>不会物理删除</strong>；而且整理规则会自动保存，<strong>重启后依然保持</strong>。</p>
+    <div class="field" style="display:flex;align-items:flex-start;gap:10px">
+      <input type="checkbox" id="fgCompactOn" checked style="width:18px;height:18px;margin-top:2px">
+      <div style="flex:1">
+        <label style="margin:0" for="fgCompactOn">清理更早的历史版本（推荐）</label>
+        <small>同一话题改过多次时，把更早的旧版本归档；<strong>每个话题特意保留最近 1 条历史版本</strong>，方便你追问“以前呢”。</small>
+      </div>
+    </div>
+    <div class="field" style="display:flex;align-items:center;gap:10px">
+      <input type="checkbox" id="fgCapOn" style="width:18px;height:18px">
+      <label style="margin:0;white-space:nowrap" for="fgCapOn">当前有效记忆最多保留</label>
+      <input id="fgCapNum" type="number" value="100" min="1" style="width:90px">
+      <span class="hint">条（超出按重要性归档）</span>
+    </div>
+    <div class="field" style="display:flex;align-items:center;gap:10px">
+      <input type="checkbox" id="fgTtlOn" style="width:18px;height:18px">
+      <label style="margin:0;white-space:nowrap" for="fgTtlOn">已失效超过</label>
+      <input id="fgTtlNum" type="number" value="30" min="0" style="width:80px">
+      <span class="hint">天的事实归档（仍在生效的不动）</span>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="closeForgetBtn">取消</button>
+      <button class="btn primary" id="runForgetBtn">开始整理</button>
     </div>
   </div>
 </div>
@@ -230,7 +266,7 @@ function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","
 function shortText(s, n){ s = String(s||""); return s.length > n ? s.slice(0, n-1) + "…" : s; }
 
 async function api(path, body){
-  const opt = body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)};
+  const opt = body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json", "X-DIVE-Studio":"1"}, body:JSON.stringify(body)};
   const r = await fetch(path, opt);
   return await r.json();
 }
@@ -440,7 +476,7 @@ async function sendChat(text){
   const traceSlot = bubble.querySelector(".trace-slot");
   let recallData = null;
   try{
-    const r = await fetch("/api/chat", {method:"POST", headers:{"Content-Type":"application/json", "Accept":"text/event-stream"}, body:JSON.stringify({message:text})});
+    const r = await fetch("/api/chat", {method:"POST", headers:{"Content-Type":"application/json", "Accept":"text/event-stream", "X-DIVE-Studio":"1"}, body:JSON.stringify({message:text})});
     const reader = r.body.getReader();
     const dec = new TextDecoder("utf-8");
     let buf = "";
@@ -514,11 +550,30 @@ async function loadDemo(){
 }
 $("demoBtn").onclick = () => confirmBox("一键体验示例", "会加入 5 段虚构的中文生活对话（阳台植物、通勤预算、咖啡口味等），后台自动整理记忆。不影响你已有的对话。", loadDemo);
 
-$("forgetBtn").onclick = () => confirmBox("整理旧记忆", "把超过 180 天的旧状态事实软归档（不物理删除，历史时刻仍能查到）。要按这个策略整理吗？", async () => {
-  const r = await api("/api/forget", {ttl_days: 180});
-  alert("整理完成：归档了 " + (r.archived || 0) + " 条旧记忆。当前有效 " + (r.stats ? r.stats.active : 0) + " 条。");
-  refreshMemory();
-});
+$("forgetBtn").onclick = () => $("forgetMask").classList.add("show");
+$("closeForgetBtn").onclick = () => $("forgetMask").classList.remove("show");
+$("runForgetBtn").onclick = async () => {
+  const body = {};
+  if($("fgCompactOn").checked) body.compact_days = 0;
+  if($("fgCapOn").checked) body.capacity = parseInt($("fgCapNum").value || "100", 10);
+  if($("fgTtlOn").checked) body.ttl_days = parseInt($("fgTtlNum").value || "30", 10);
+  if(Object.keys(body).length === 0){ alert("请至少勾选一项整理规则"); return; }
+  $("runForgetBtn").disabled = true;
+  try{
+    const r = await api("/api/forget", body);
+    $("forgetMask").classList.remove("show");
+    if((r.archived || 0) > 0){
+      const lines = (r.archived_facts || []).slice(0, 5).map(x => "· " + x).join("\n");
+      alert("本次软归档了 " + r.archived + " 条旧记忆，当前有效 " + (r.stats ? r.stats.active : 0) + " 条。\n\n" + lines +
+            (r.archived > 5 ? "\n…等共 " + r.archived + " 条" : "") +
+            "\n\n整理规则已保存：重启后依然保持，之后新写入的记忆也会按此整理。");
+    }else{
+      alert("这次没有需要归档的记忆，当前有效记忆保持不变。\n\n原因说明：\n· “清理更早的历史版本”只归档同一话题第 3 次变更以前的旧版（每个话题特意保留最近 1 条历史版本，方便你追问「以前呢」）；\n· 你勾选的容量上限或失效天数当前没有超限。\n\n如果你想测试“按容量整理”，可以勾选容量项并把上限填成比当前有效记忆小的数字（例如 5）。");
+    }
+    refreshMemory();
+  }catch(e){ alert("整理失败：" + e); }
+  finally{ $("runForgetBtn").disabled = false; }
+};
 
 $("resetBtn").onclick = () => confirmBox("清空重来", "确定清空当前所有记忆与聊天记录吗？模型 Key 和已经抽取过的缓存会保留，下次重新学习会快很多。", async () => {
   await api("/api/reset", {confirm: true});

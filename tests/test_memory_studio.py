@@ -221,7 +221,8 @@ def test_web_server_static_status_and_sse(tmp_path):
 
         # 未确认时拒绝清空
         req = urllib.request.Request(base + "/api/reset", data=b'{"confirm":false}',
-                                     headers={"Content-Type": "application/json"})
+                                     headers={"Content-Type": "application/json",
+                                              "X-DIVE-Studio": "1"})
         with pytest.raises(urllib.error.HTTPError) as e:
             urllib.request.urlopen(req, timeout=10)
         assert e.value.code == 400
@@ -230,7 +231,8 @@ def test_web_server_static_status_and_sse(tmp_path):
         req = urllib.request.Request(base + "/api/chat",
                                      data=json.dumps({"message": "帮我算一下 12*8"}).encode("utf-8"),
                                      headers={"Content-Type": "application/json",
-                                              "Accept": "text/event-stream"})
+                                              "Accept": "text/event-stream",
+                                              "X-DIVE-Studio": "1"})
         raw = urllib.request.urlopen(req, timeout=60).read().decode("utf-8")
         types = [json.loads(line[6:])["type"] for line in raw.splitlines() if line.startswith("data:")]
         assert "recall" in types and "answer" in types and "done" in types

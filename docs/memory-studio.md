@@ -111,3 +111,22 @@ memory_sys/               —— 原记忆系统（未改动）
 1. 初版排队锁与抽取锁共用一把，入队曾被阻塞 23.6 s → 拆成 `_meta_lock`（元数据）与 `_lock`（记忆库）→ 降到 **17 ms**；
 2. 自包含问题也做追问改写，每次多花约 3–5 s → 只对带指代/时间词的短追问触发改写 → 问答降到 **3–5 s**；
 3. 助手答案里的复述被抽取成新事实混入版本链（截图亲眼看到）→ 改为只把用户原话写入记忆库，重截截图确认版本链干净。
+
+
+---
+
+## 7. 外部实测问题核查与修复（2026-12-26）
+
+针对“主流程可用但长期用不够稳”的外部测试反馈，逐项核查并修复如下。**核心检索/写入/提示词与 500 题评测口径零改动**（500 题指纹校验 0 漂移）；唯一改动的核心文件是 `memory_sys/lifecycle.py` 中 `compact` 的分组键（评测流水线不调用 `forget`）。
+
+| 反馈问题 | 核查结论与根因 | 修复方案（位置） | 验证 |
+|---|---|---|---|
+| `thinking` 参数让标准 OpenAI 端点 400 | 属实：评测 `LLMClient` 固定发 `extra_body` 的 `thinking` | 新增 `memory_studio/llm.py`（`StudioLLMClient`）：遇到 400 参数拒绝自动去掉 `thinking` 重试并记住，后续请求不再发；推理模型空回复自动抬升 token 预算；429/5xx 退避 | 本地严格代理对 `thinking` 强制回 400：仅首次被拒 1 次，后续全部自动降级成功并跑通对话 |
+| 召回正确仍答“信息不足” | 属实：`[PREMISE CHECK]` 段末尾硬编码指令让模型回答 `information provided is not enough`，按词面匹配易误判 | 用户层生成前剥离 `[PREMISE CHECK]` 段（保留台账、事实、原话、计算结果）；强化系统提示优先级；回答像误拒时用命中事实做一次兜底复核（`agent.py`） | 单测模拟被守卫带偏的模型 → 正确答出事实；复核兜底生效 |
+| 换模型串缓存；`.env` 里 `FUSION_CACHE_NAMESPACE` 无效 | 属实：核心 `load_env` 不写 `os.environ`；固定命名空间也不能防忘改标签 | 经官方 `Memory(options=RuntimeOptions(...))` 注入命名空间，自动包含「端点 host + 模型名」，同时读取环境变量与项目 `.env` 的 `FUSION_CACHE_NAMESPACE`；`set_llm` 换模型时自动更新 | 同 prompt 同 cache dict 下 A/B 模型缓存键不同、B 不误用 A 结果；`.env` 写法测试通过 |
+| 重启时缓存丢失且重放失败后丢内存记忆、修好模型不补 | 属实：`stored`（落盘标志）被误当“内存已载入”；且 `main()` 先无模型重放失败 `break`、后 `set_llm`，`_enqueue_unstored` 永远找不到目标 | 区分 `stored`（落盘）与内存集合 `_loaded`；引入严格保序游标 `_next_to_load`（失败停在原处绝不跳序乱写）；`web.py` 启动先读配置建好模型再创建 Agent；`set_llm` 立即唤醒按序补写 | 删 `cache.json` + 失效 Key 重启（内存事件=0）→ 不重启换正确 Key → 自动按序补写恢复，提问答对 |
+| “整理旧记忆”归档 0 条 / 重启复原 / `compact` 误删无关槽位 | 三条全属实：① 前端只传 `ttl_days=180`，而 TTL 只处理 `valid_to` 已闭合的 active 事件；② 归档不落盘；③ `compact` 按 `(subject, predicate)` 分组而非 `slot_id`，跨槽位串链误归档；④ `web.py` 漏传 `compact_days` | 核心 `lifecycle.py` 改为按 `slot_id` 分组（评测不调用 forget，回归 0 漂移）；新增 `forget_policy.json` 持久化整理策略，重启重放与新写入后自动幂等重放；`web.py` 透传 `compact_days`；前端改为三选项整理面板，0 条时如实解释原因 | 单测覆盖跨槽位保护、重启归档数不复原；真实模型验证归档 1 条后历经故障重启仍保持 |
+| 跨站防护（CSRF / DNS Rebinding）缺失 | 属实：`do_POST` 无 Origin / Host / 自定义头校验 | `web.py` 校验 Host（仅 `127.0.0.1`/`localhost`/`::1`），POST 强制 `application/json` + `X-DIVE-Studio: 1` + 同源 `Origin`（端口一致）；加 `X-Frame-Options: DENY` 等安全头；前端请求统一带头 | 单测覆盖 6 种攻击/正常组合，跨站与伪造 Host 全被 403/415 拦截 |
+| 小模型效果差（1.5B–3B） | 属实：抽取、关系判定、意图解析依赖较强指令遵循能力 | README、设置弹窗与本文档明确标注：效果基于 glm-5.2 级模型，推荐 glm-5.2 / GPT-4o 同级或以上；小模型仅作接口连通测试 | 文档已更新 |
+
+新增 10 项离线回归测试（`tests/test_studio_fixes.py`），全仓 **136 例本地全过、干净环境 CI 条件 133 过 + 3 跳过**。

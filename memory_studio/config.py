@@ -18,7 +18,7 @@ def default_home() -> pathlib.Path:
 
 def atomic_write_json(path: pathlib.Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
+    tmp = path.with_suffix(path.suffix + f".{os.getpid()}.{threading.get_ident()}.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(tmp, path)
 
@@ -42,6 +42,14 @@ class LocalStore:
         self.sessions_path = self.home / "sessions.json"
         self.cache_path = self.home / "cache.json"
         self.chat_path = self.home / "chat_history.json"
+        self.forget_path = self.home / "forget_policy.json"
+
+    def load_forget_policy(self) -> dict:
+        d = read_json(self.forget_path, {})
+        return d if isinstance(d, dict) else {}
+
+    def save_forget_policy(self, policy: dict) -> None:
+        atomic_write_json(self.forget_path, policy)
 
     def load_config(self) -> dict:
         d = read_json(self.config_path, {})
@@ -75,9 +83,10 @@ class LocalStore:
         atomic_write_json(self.chat_path, chat[-200:])
 
     def clear_memory_files(self) -> None:
-        """清空记忆与对话记录（保留 config 与 LLM 缓存）。"""
+        """清空记忆与对话记录（保留 config 与 LLM 缓存），同时清除整理策略以免误归档新记忆。"""
         self.save_sessions([])
         self.save_chat([])
+        self.save_forget_policy({})
 
     @staticmethod
     def mask_key(key: str) -> str:

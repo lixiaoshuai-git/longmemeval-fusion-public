@@ -2,6 +2,7 @@
 
 安全约定：
 - 默认只监听 `127.0.0.1`（本机），不对外暴露；
+- 校验 Host 头（防 DNS Rebinding）与同源 Origin + 自定义头 X-DIVE-Studio（防 CSRF）；
 - API 永远**不回传完整 API Key**，只回传掩码；
 - Key 保存在用户目录 `~/.dive_studio/config.json`，不写进代码目录。
 """
@@ -28,9 +29,8 @@ STATIC_DIR = pathlib.Path(__file__).resolve().parent / "static"
 
 
 def build_llm(base_url: str, api_key: str, model: str):
-    from lme_core import LLMClient  # noqa: E402
-    return LLMClient(base_url, api_key, model, timeout=120, max_retry=3,
-                     thinking=False)
+    from memory_studio.llm import StudioLLMClient
+    return StudioLLMClient(base_url, api_key, model, timeout=120, max_retry=3)
 
 
 def make_server(agent: StudioAgent, host: str = "127.0.0.1", port: int = 0) -> ThreadingHTTPServer:
@@ -40,13 +40,58 @@ def make_server(agent: StudioAgent, host: str = "127.0.0.1", port: int = 0) -> T
         def log_message(self, fmt, *args):  # 静音访问日志
             pass
 
-        # -- 响应工具 -------------------------------------------------
+        # -- 安全与响应工具 -------------------------------------------
+        def _sec_headers(self) -> None:
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+
+        @staticmethod
+        def _host_ok(value: str) -> bool:
+            h = (value or "").strip().lower()
+            if h.startswith("["):
+                h = h[1:].split("]", 1)[0]
+            else:
+                h = h.split(":", 1)[0]
+            return h in ("127.0.0.1", "localhost", "::1")
+
+        def _check_host(self) -> bool:
+            if not self._host_ok(self.headers.get("Host", "")):
+                self._send_json({"error": "拒绝非本机 Host 请求"}, status=403)
+                return False
+            return True
+
+        def _check_post_csrf(self) -> bool:
+            if not self._check_host():
+                return False
+            ctype = (self.headers.get("Content-Type") or "").lower()
+            if not ctype.startswith("application/json"):
+                self._send_json({"error": "POST 仅接受 application/json"}, status=415)
+                return False
+            if self.headers.get("X-DIVE-Studio") != "1":
+                self._send_json({"error": "缺少 X-DIVE-Studio 请求头（跨站防护）"}, status=403)
+                return False
+            origin = self.headers.get("Origin")
+            if origin:
+                from urllib.parse import urlparse
+                u = urlparse(origin)
+                port = self.server.server_address[1]
+                if u.scheme not in ("http", "https") or not self._host_ok(u.hostname or ""):
+                    self._send_json({"error": "拒绝跨站 Origin 请求"}, status=403)
+                    return False
+                oport = u.port or (443 if u.scheme == "https" else 80)
+                if oport != port:
+                    self._send_json({"error": "Origin 端口与服务不一致"}, status=403)
+                    return False
+            return True
+
         def _send_json(self, obj, status: int = 200) -> None:
             body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self._sec_headers()
             self.end_headers()
             self.wfile.write(body)
 
@@ -55,6 +100,7 @@ def make_server(agent: StudioAgent, host: str = "127.0.0.1", port: int = 0) -> T
             self.send_response(200)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
+            self._sec_headers()
             self.end_headers()
             self.wfile.write(data)
 
@@ -68,6 +114,8 @@ def make_server(agent: StudioAgent, host: str = "127.0.0.1", port: int = 0) -> T
         # -- GET ------------------------------------------------------
         def do_GET(self):  # noqa: N802
             path = self.path.split("?", 1)[0]
+            if not self._check_host():
+                return
             try:
                 if path in ("/", "/index.html"):
                     return self._send_file(STATIC_DIR / "index.html",
@@ -99,6 +147,8 @@ def make_server(agent: StudioAgent, host: str = "127.0.0.1", port: int = 0) -> T
         # -- POST -----------------------------------------------------
         def do_POST(self):  # noqa: N802
             path = self.path.split("?", 1)[0]
+            if not self._check_post_csrf():
+                return
             try:
                 body = self._body()
                 if path == "/api/config":
@@ -113,7 +163,8 @@ def make_server(agent: StudioAgent, host: str = "127.0.0.1", port: int = 0) -> T
                                            "stats": agent.snapshot()["stats"]})
                 if path == "/api/forget":
                     rep = agent.run_forget(ttl_days=body.get("ttl_days"),
-                                           capacity=body.get("capacity"))
+                                           capacity=body.get("capacity"),
+                                           compact_days=body.get("compact_days"))
                     return self._send_json({"ok": True, **rep})
                 if path == "/api/reset":
                     if body.get("confirm") is not True:
@@ -154,10 +205,8 @@ def make_server(agent: StudioAgent, host: str = "127.0.0.1", port: int = 0) -> T
                 return self._send_json({"ok": False, "error": "请先把三项填完整再测试"})
             try:
                 llm = build_llm(base, key, model)
-                t0 = time.perf_counter()
-                out = llm.chat("Reply with exactly: OK", max_tokens=16)
-                ms = round((time.perf_counter() - t0) * 1000)
-                return self._send_json({"ok": True, "reply": str(out).strip(), "latency_ms": ms})
+                out, ms = llm.ping()
+                return self._send_json({"ok": True, "reply": str(out).strip() or "(连接成功，模型返回空内容，建议换非推理模型或更大预算)", "latency_ms": ms})
             except Exception as e:  # noqa: BLE001
                 return self._send_json({"ok": False, "error": f"{type(e).__name__}: {str(e)[:240]}"})
 
@@ -172,6 +221,7 @@ def make_server(agent: StudioAgent, host: str = "127.0.0.1", port: int = 0) -> T
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
             self.send_header("Cache-Control", "no-cache")
             self.send_header("Connection", "close")
+            self._sec_headers()
             self.end_headers()
             self.close_connection = True
             try:
@@ -204,15 +254,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-browser", action="store_true", help="不自动打开浏览器")
     args = ap.parse_args(argv)
 
-    agent = StudioAgent(home=args.home)
-    cfg = agent.store_fs.load_config()
+    # 先读配置建好模型再启动 Agent —— 启动重放一开始就持有正确模型，避免“先失败再补写”
+    from memory_studio.config import default_home
+    home = pathlib.Path(args.home) if args.home else default_home()
+    cfg = LocalStore(home).load_config()
+    llm = None
     if cfg.get("api_key") and cfg.get("base_url") and cfg.get("model"):
         try:
             llm = build_llm(cfg["base_url"], cfg["api_key"], cfg["model"])
-            agent.set_llm(llm, base_url=cfg["base_url"], model=cfg["model"])
             print(f"已加载上次保存的模型配置：{cfg['model']}")
         except Exception as e:  # noqa: BLE001
             print(f"加载模型配置失败：{e}（可在界面里重新设置）")
+    agent = StudioAgent(llm=llm, home=home, base_url=cfg.get("base_url", ""),
+                        model=cfg.get("model", ""))
 
     port = find_free_port(args.port)
     server = make_server(agent, host="127.0.0.1", port=port)

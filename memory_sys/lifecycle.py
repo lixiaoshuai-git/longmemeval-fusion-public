@@ -105,10 +105,14 @@ def apply_lifecycle(store, *,
             anchor = e.stated_at or e.valid_from
             if anchor is None or anchor >= cutoff:
                 continue
-            chains.setdefault((e.subject, e.predicate), []).append(e)
+            # 必须按 slot_id 分组：不同槽位可能共享同一个 (subject, predicate)，
+            # 按主谓分组会把 A 槽位仅存的历史版本当成 B 槽位链上的旧版本归档。
+            key = ("slot", e.slot_id) if e.slot_id is not None else ("sp", e.subject, e.predicate)
+            chains.setdefault(key, []).append(e)
         for _key, olds in chains.items():
             olds.sort(key=lambda e: (e.valid_from or datetime.min, e.tx_seq))
-            # 链上最后一个老版本保留（最近的"曾经为真"），其余归档
+            # 链上最后一个老版本保留（最近的"曾经为真"），其余归档；
+            # 同一槽位若只有一个老版本（len(olds)==1），olds[:-1] 为空，不误删。
             for e in olds[:-1]:
                 _arch(e, "compact")
         report["counts"]["compact"] = len(archived) - n0
