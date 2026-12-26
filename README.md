@@ -1,7 +1,7 @@
 # LongMemEval 记忆系统 · fusion v3.21
 
 ![tests](https://github.com/lixiaoshuai-git/longmemeval-fusion-public/actions/workflows/tests.yml/badge.svg)
-Python 3.10+ · 119 例离线单测 · 零第三方检索依赖 · MIT License
+Python 3.10+ · 126 例离线单测 · 零第三方检索依赖 · MIT License
 
 把非结构化对话历史编译成「自由文本事实 + 确定性时间结构」的双层记忆。
 LLM 只在**抽取、关系分类、解析、作答**四个边界出现，中间全部是
@@ -22,17 +22,31 @@ LLM 只在**抽取、关系分类、解析、作答**四个边界出现，中间
 [快速开始](#快速开始) · [架构](#架构) · [评测结果](#评测结果) ·
 [交付物](#交付物) · [目录结构](#目录结构) · [文档索引](#文档索引) · [已知边界](#已知边界)
 
-> 本仓库为精简代码版：核心记忆库、评测脚本、测试与文档。演示材料与评测产物不随本仓库分发，评测复现见「快速开始」。
+> 本仓库为精简代码版：核心记忆库、可视化记忆助手、评测脚本、测试与文档。演示材料与评测产物不随本仓库分发。
 
 ---
 
 ## 快速开始
 
+### 0. 不想写代码？直接用可视化记忆助手（最推荐）
+
+只要一个模型 API Key，三步就能拥有一个“有长期记忆的 AI 助手”：
+
+1. **启动**：双击 `start_studio.bat`，或执行 `py studio.py`（浏览器自动打开本机网页）；
+2. **填 Key**：点右上角「模型设置」，填接口地址 / Key / 模型名，先「测试连接」再「保存并使用」；
+   Key 只存在你自己电脑的用户目录，不会写进仓库。
+3. **开聊**：左边像微信一样聊天，右边看记忆**演化图 / 时间线 / 记忆列表**。
+   首次使用可点「一键体验示例」自动录入 5 段虚构中文生活对话。
+
+这个界面基于独立的 `memory_studio/` 层：**自动后台整理记忆（聊天不卡）+ 重启后仍记得你 +
+支持追问（“以前呢”）与本地小工具**。详见 **[docs/memory-studio.md](docs/memory-studio.md)**。
+
+
 ### 1. 安装与数据
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest tests/ -q          # 119 例离线单测，约 3 秒；不需要 API
+python -m pytest tests/ -q          # 126 例离线单测，约 3 秒；不需要 API
 ```
 
 - **凭证**：复制 `.env.example` 为 `.env`，填 `LLM_BASE_URL` / `LLM_API_KEY` /
@@ -237,11 +251,12 @@ python judge.py ../results/myrun-hyp.jsonl --tag myrun           # 需官方仓�
 
 ## 目录结构
 
-> 95 个受控文件，0.82 MB。这棵树随仓库维护：增删目录或改变用途时同步更新。
+> 106 个受控文件，0.91 MB。这棵树随仓库维护：增删目录或改变用途时同步更新。
 
 ```
 dive/
 ├─ README.md                      本文件：定位、快速开始、架构、结果、索引
+├─ studio.py / start_studio.bat   可视化记忆助手启动入口（双击即可）
 ├─ cli.py                         交互入口（load / ingest / ask / context / stats / forget）
 ├─ requirements.txt               运行依赖（openai / tiktoken）
 ├─ requirements-dev.txt           测试依赖（pytest）
@@ -277,14 +292,15 @@ dive/
 │  ├─ pair_report.py / report_split.py / compare_extraction.py
 │  └─ lme_core.py / memory.py / check_zh_ood.py / analyze_oracle.py
 │
-├─ tests/                         26 个文件：21 个 test_*.py，119 例
+├─ memory_studio/                 用户层（独立于核心）：agent.py 智能体编排 / web.py 本地服务 / tools.py 本地工具 / static/index.html 界面
+├─ tests/                         27 个文件：22 个 test_*.py，126 例
 │  ├─ fixtures/                   中文 OOD 样本（golden 夹具本地保留、不入 main，缺则跳过 2 例）
 │  ├─ cli-test-cases.md           17 例手工 CLI 用例
 │  └─ audit-after-forget.py       软归档可审计性脚本
 │
-├─ docs/                          21 个文件
+├─ docs/                          22 个文件
 │  ├─ evaluation-report.md        评估报告（四轮 + 冷重建 + G3 + 消融）
-│  ├─ test-report.md              测试报告（本地 119 例、CI 116 例 + 3 跳过）
+│  ├─ test-report.md              测试报告（本地 126 例、CI 123 例 + 3 跳过）
 │  ├─ mentor-brief.md             导师简报（1–2 页）
 │  ├─ defense-outline.md          答辩材料（数据速查 + Q&A）
 │  ├─ api.md                      接口文档
@@ -349,6 +365,7 @@ dive/
 |---|---|
 | **先读这个（评审 / 导师）** | `docs/mentor-brief.md`（1–2 页）→ `docs/evaluation-report.md` → `docs/test-report.md` |
 | 理解接口 | `docs/api.md` |
+| **可视化界面 / 智能体层** | **`docs/memory-studio.md`（面向非程序员）** |
 | 理解机制 | `docs/architecture-brief.txt`（纯文本）、`docs/framework-explained.md`（零基础）、`docs/layer2-data-structure.md`（历史设计文档） |
 | 答辩 | `docs/defense-outline.md` |
 | 方法与纪律 | `docs/iteration-principles.md`（P1–P10）、`docs/exit-criteria.md`（G1/G2/G3） |

@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>记忆助手 · D.I.V.E. Memory Studio</title>
+<style>
+:root{
+  --bg:#f3f5f9; --card:#ffffff; --ink:#172033; --sub:#5b6679; --line:#e6eaf2;
+  --blue:#2563eb; --blue-soft:#eef4ff; --teal:#0d9488; --teal-soft:#e6f7f5;
+  --amber:#d97706; --amber-soft:#fef6e7; --red:#dc2626; --shadow:0 6px 24px rgba(23,32,51,.06);
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif;
+  background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;
+  background:rgba(255,255,255,.92);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;backdrop-filter:blur(6px)}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#2563eb,#0d9488);
+  color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:18px}
+.brand h1{font-size:17px;margin:0;font-weight:700}
+.brand p{margin:0;font-size:12px;color:var(--sub)}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;background:#f1f5f9;color:var(--sub)}
+.dot{width:8px;height:8px;border-radius:50%;background:#94a3b8}
+.dot.ok{background:#10b981}.dot.warn{background:#f59e0b}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:7px 12px;
+  font-size:13px;cursor:pointer;transition:all .15s}
+.btn:hover{border-color:#c7d2fe;background:#f8faff}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover{background:#1d4ed8}
+.btn.teal{background:var(--teal-soft);border-color:#a7f3eb;color:#0f766e}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+main{max-width:1440px;margin:0 auto;padding:18px 22px;display:grid;grid-template-columns:minmax(380px,1.15fr) minmax(420px,1fr);gap:18px;align-items:start}
+@media(max-width:980px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border-radius:16px;box-shadow:var(--shadow);border:1px solid rgba(230,234,242,.8);overflow:hidden}
+.chat-card{display:flex;flex-direction:column;height:calc(100vh - 104px);min-height:560px}
+.chat-head{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.chat-head h2,.panel-head h2{font-size:15px;margin:0}
+.chat-head span{font-size:12px;color:var(--sub)}
+#messages{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+.msg{display:flex;flex-direction:column;max-width:88%}
+.msg.user{align-self:flex-end;align-items:flex-end}
+.msg.assistant{align-self:flex-start;align-items:flex-start}
+.bubble{padding:11px 14px;border-radius:14px;white-space:pre-wrap;word-break:break-word}
+.msg.user .bubble{background:var(--blue);color:#fff;border-bottom-right-radius:4px}
+.msg.assistant .bubble{background:#f6f8fc;border:1px solid #eef1f7;border-bottom-left-radius:4px}
+.meta{font-size:11.5px;color:var(--sub);margin-top:4px}
+.trace-card{margin-top:7px;background:#fbfdfd;border:1px solid #e5f3f1;border-radius:10px;padding:8px 10px;font-size:12px;color:var(--sub)}
+.trace-card summary{cursor:pointer;color:#0f766e;font-weight:600;outline:none}
+.chip{display:inline-block;background:var(--teal-soft);color:#0f766e;border-radius:7px;padding:2px 7px;margin:3px 4px 0 0;font-size:11.5px}
+.tag{display:inline-block;background:#eef2ff;color:#3730a3;border-radius:6px;padding:1px 6px;margin:2px 4px 0 0;font-size:11px}
+.tool-line{display:flex;align-items:center;gap:6px;font-size:12px;color:#7c3aed;background:#f5f3ff;
+  border-radius:7px;padding:3px 8px;margin-top:5px}
+.status-line{font-size:12px;color:#64748b;display:flex;align-items:center;gap:7px;padding:4px 2px}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid #cbd5e1;border-top-color:var(--blue);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.typing{font-size:13px;color:#94a3b8;padding:8px 12px}
+.quick{display:flex;gap:6px;flex-wrap:wrap;padding:8px 16px 0}
+.qchip{font-size:12px;background:#f1f5f9;border:1px solid #e2e8f0;color:#334155;border-radius:999px;padding:4px 10px;cursor:pointer}
+.qchip:hover{background:#e2e8f0}
+.input-area{padding:12px 16px 16px;border-top:1px solid var(--line)}
+.pending-bar{display:none;align-items:center;gap:7px;font-size:12px;color:var(--amber);background:var(--amber-soft);border-radius:8px;padding:5px 10px;margin-bottom:8px}
+.pending-bar.show{display:flex}
+.input-row{display:flex;gap:8px}
+textarea#input{flex:1;resize:none;height:48px;border:1px solid #d9e0ec;border-radius:11px;padding:10px 12px;font:inherit;font-size:14px;outline:none}
+textarea#input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+.send-btn{height:48px;padding:0 20px}
+.right-panel{display:flex;flex-direction:column;gap:14px}
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat-box{background:var(--card);border-radius:14px;padding:12px 12px;box-shadow:var(--shadow);border:1px solid rgba(230,234,242,.8)}
+.stat-box .num{font-size:25px;font-weight:800;color:var(--blue);line-height:1.2;font-family:Georgia,serif}
+.stat-box:nth-child(2) .num{color:var(--teal)}
+.stat-box:nth-child(3) .num{color:#7c3aed}
+.stat-box:nth-child(4) .num{color:var(--amber)}
+.stat-box .lbl{font-size:12px;color:var(--sub);margin-top:2px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 0}
+.tabs{display:flex;gap:6px;padding:10px 16px 0}
+.tab{border:none;background:#f1f5f9;color:var(--sub);padding:6px 12px;border-radius:8px;font-size:12.5px;cursor:pointer}
+.tab.active{background:var(--blue-soft);color:var(--blue);font-weight:700}
+.tab-body{padding:12px 16px 16px;max-height:calc(100vh - 300px);overflow-y:auto}
+.empty{text-align:center;color:var(--sub);padding:26px 14px;font-size:13px;background:#f8fafc;border-radius:12px}
+.chain-block{border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:10px;background:#fcfdff}
+.chain-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.chain-title{font-size:12px;color:var(--sub)}
+.chain-badge{font-size:11px;color:#0f766e;background:var(--teal-soft);padding:1px 8px;border-radius:99px}
+.chain-svg{width:100%;overflow:visible}
+.node-label{font-size:11px;fill:#172033}
+.node-sub{font-size:10px;fill:#64748b}
+.timeline{position:relative;padding-left:18px}
+.timeline::before{content:"";position:absolute;left:5px;top:4px;bottom:4px;width:2px;background:#e2e8f0}
+.tl-item{position:relative;padding:0 0 12px 8px}
+.tl-dot{position:absolute;left:-18px;top:6px;width:11px;height:11px;border-radius:50%;background:#94a3b8;border:2px solid #fff}
+.tl-dot.active{background:var(--blue)}
+.tl-date{font-size:11.5px;color:var(--sub)}
+.tl-fact{font-size:13px}
+.badge{display:inline-block;font-size:10.5px;border-radius:5px;padding:0 6px;margin-left:6px}
+.badge.active{background:#e6f7f5;color:#0f766e}
+.badge.old{background:#f1f5f9;color:#64748b}
+.search-box{width:100%;border:1px solid #d9e0ec;border-radius:9px;padding:7px 10px;font:inherit;margin-bottom:10px}
+.cat-row{display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:6px}
+.cat-bar{height:8px;border-radius:4px;background:linear-gradient(90deg,#60a5fa,#0d9488)}
+.cat-name{width:86px;color:var(--sub)}
+.mask{position:fixed;inset:0;background:rgba(15,23,42,.36);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.mask.show{display:flex}
+.modal{background:#fff;border-radius:18px;width:min(520px,100%);padding:22px 24px;box-shadow:0 20px 50px rgba(15,23,42,.2)}
+.modal h3{margin:0 0 6px;font-size:17px}
+.modal p.hint{margin:0 0 16px;color:var(--sub);font-size:12.5px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12.5px;font-weight:600;margin-bottom:4px}
+.field input{width:100%;border:1px solid #d9e0ec;border-radius:9px;padding:9px 11px;font:inherit}
+.field small{color:var(--sub);font-size:11.5px}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+#testResult{font-size:12.5px;margin-top:6px;min-height:20px}
+.ok-text{color:#0f766e}.err-text{color:var(--red)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">忆</div>
+    <div>
+      <h1>记忆助手 <span style="font-weight:400;color:#64748b">Memory Studio</span></h1>
+      <p>把你的 AI 接上长期记忆 · 记得现在，也记得过去</p>
+    </div>
+  </div>
+  <div class="toolbar">
+    <span class="pill"><span class="dot" id="statusDot"></span><span id="statusText">未连接模型</span></span>
+    <button class="btn teal" id="demoBtn">一键体验示例</button>
+    <button class="btn" id="forgetBtn" title="把久远或超过容量的旧记忆软归档（历史仍可查）">整理旧记忆</button>
+    <button class="btn" id="resetBtn">清空重来</button>
+    <button class="btn primary" id="openCfgBtn">模型设置</button>
+  </div>
+</header>
+
+<main>
+  <section class="card chat-card">
+    <div class="chat-head">
+      <h2>对话</h2>
+      <span id="chatHint">像平时聊天一样说话，它会在后台记住你</span>
+    </div>
+    <div id="messages"></div>
+    <div class="quick" id="quickChips"></div>
+    <div class="input-area">
+      <div class="pending-bar" id="pendingBar"><span class="spin"></span><span id="pendingText"></span></div>
+      <div class="input-row">
+        <textarea id="input" placeholder="说点什么吧，比如“我每月房租涨到 3500 了”或“我以前房租多少？”（回车发送）"></textarea>
+        <button class="btn primary send-btn" id="sendBtn">发送</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="right-panel">
+    <div class="stats-row">
+      <div class="stat-box"><div class="num" id="sActive">0</div><div class="lbl">当前有效记忆</div></div>
+      <div class="stat-box"><div class="num" id="sHistory">0</div><div class="lbl">留档的历史值</div></div>
+      <div class="stat-box"><div class="num" id="sEvidence">0</div><div class="lbl">原始对话片段</div></div>
+      <div class="stat-box"><div class="num" id="sSessions">0</div><div class="lbl">已收录会话</div></div>
+    </div>
+    <div class="card">
+      <div class="panel-head">
+        <h2>它的记忆库</h2>
+        <span style="font-size:12px;color:#64748b" id="refreshNote">自动刷新</span>
+      </div>
+      <div class="tabs">
+        <button class="tab active" data-tab="chains">演化图</button>
+        <button class="tab" data-tab="timeline">时间线</button>
+        <button class="tab" data-tab="list">记忆列表</button>
+      </div>
+      <div class="tab-body">
+        <div id="tab-chains"></div>
+        <div id="tab-timeline" style="display:none"></div>
+        <div id="tab-list" style="display:none"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="mask" id="cfgMask">
+  <div class="modal">
+    <h3>连接你的 AI 模型</h3>
+    <p class="hint">填任意 OpenAI 兼容接口的三项信息。保存后点“测试连接”确认能通，再点“保存并使用”。<br>
+      <strong>Key 只存在你自己电脑的用户目录</strong>，不会写进项目文件夹。</p>
+    <div class="field">
+      <label>接口地址（Base URL）</label>
+      <input id="cfgBase" placeholder="例如 https://api.openai.com/v1">
+      <small>智谱：https://open.bigmodel.cn/api/paas/v4 ｜ DeepSeek：https://api.deepseek.com/v1 ｜ 通义：https://dashscope.aliyuncs.com/compatible-mode/v1</small>
+    </div>
+    <div class="field">
+      <label>API Key</label>
+      <input id="cfgKey" type="password" placeholder="粘贴你的 Key">
+      <small>留空或带 **** 表示沿用已保存的 Key</small>
+    </div>
+    <div class="field">
+      <label>模型名</label>
+      <input id="cfgModel" list="modelList" placeholder="例如 gpt-4o-mini / glm-4-flash / deepseek-chat">
+      <datalist id="modelList">
+        <option value="glm-4-flash"></option><option value="glm-4-plus"></option>
+        <option value="gpt-4o-mini"></option><option value="deepseek-chat"></option>
+        <option value="qwen-plus"></option>
+      </datalist>
+    </div>
+    <div id="testResult"></div>
+    <div class="modal-actions">
+      <button class="btn" id="closeCfgBtn">关闭</button>
+      <button class="btn teal" id="testCfgBtn">测试连接</button>
+      <button class="btn primary" id="saveCfgBtn">保存并使用</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="confirmMask">
+  <div class="modal" style="width:min(400px,100%)">
+    <h3 id="confirmTitle">确认操作</h3>
+    <p class="hint" id="confirmText"></p>
+    <div class="modal-actions">
+      <button class="btn" id="cancelConfirm">取消</button>
+      <button class="btn primary" id="okConfirm">确定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let currentTab = "chains";
+let memoryCache = {chains:[], all_chains:[], timeline:[], stats:{}, categories:{}};
+let sending = false;
+
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function shortText(s, n){ s = String(s||""); return s.length > n ? s.slice(0, n-1) + "…" : s; }
+
+async function api(path, body){
+  const opt = body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  return await r.json();
+}
+
+function confirmBox(title, text, onOk){
+  $("confirmTitle").textContent = title;
+  $("confirmText").textContent = text;
+  $("confirmMask").classList.add("show");
+  $("okConfirm").onclick = () => { $("confirmMask").classList.remove("show"); onOk(); };
+}
+$("cancelConfirm").onclick = () => $("confirmMask").classList.remove("show");
+
+async function refreshStatus(){
+  try{
+    const s = await api("/api/status");
+    $("statusText").textContent = s.configured ? (s.model || "已连接模型") : "未连接模型 · 点右侧设置 Key";
+    $("statusDot").className = "dot " + (s.configured ? "ok" : "warn");
+    updateStats(s.stats);
+    updatePending(s.stats);
+    if(!s.configured && !$("cfgMask").classList.contains("show") && !window.__cfgPrompted){
+      window.__cfgPrompted = true;
+      openCfg();
+    }
+  }catch(e){ $("statusText").textContent = "服务连接中…"; }
+}
+
+function updateStats(st){
+  if(!st) return;
+  $("sActive").textContent = st.active ?? 0;
+  $("sHistory").textContent = st.history ?? 0;
+  $("sEvidence").textContent = st.evidence ?? 0;
+  $("sSessions").textContent = st.sessions ?? 0;
+}
+
+function updatePending(st){
+  const n = st && st.pending || 0;
+  $("pendingBar").classList.toggle("show", n > 0);
+  if(n > 0) $("pendingText").textContent = "后台正在把 " + n + " 段对话整理成长期记忆（不影响继续聊天）";
+}
+
+async function refreshMemory(){
+  try{
+    memoryCache = await api("/api/memory");
+    updateStats(memoryCache.stats);
+    updatePending(memoryCache.stats);
+    renderTab();
+    $("refreshNote").textContent = "更新于 " + new Date().toLocaleTimeString("zh-CN", {hour12:false});
+  }catch(e){}
+}
+
+// ---------------- 可视化 ----------------
+function renderTab(){
+  renderChains(); renderTimeline(); renderList();
+}
+
+function renderChains(){
+  const box = $("tab-chains");
+  const chains = memoryCache.chains || [];
+  let html = "";
+  if(chains.length){
+    html += `<div style="font-size:12px;color:#64748b;margin-bottom:10px">实线箭头表示“后来变成了…”，圆点上的日期是该值开始生效的日子。</div>`;
+    chains.slice(0, 6).forEach(c => {
+      html += chainSvg(c);
+    });
+  } else {
+    html += `<div class="empty">还没有“发生过变化”的记忆。<br>试着告诉它一件会变的事，比如“我的房租是 2800”，过段日子再说“房租涨到 3200 了”，这里就会画出变化链。</div>`;
+  }
+  const cats = Object.entries(memoryCache.categories || {}).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  if(cats.length){
+    const max = Math.max(...cats.map(c=>c[1]), 1);
+    html += `<div style="margin-top:14px;font-size:12px;font-weight:700;color:#475569">按主题分布</div>`;
+    cats.forEach(([k,v]) => {
+      html += `<div class="cat-row"><span class="cat-name">${esc(catLabel(k))}</span><div class="cat-bar" style="width:${Math.max(8, Math.round(v/max*55))}%"></div><span>${v} 条</span></div>`;
+    });
+  }
+  box.innerHTML = html;
+}
+
+function catLabel(k){
+  const m = {preference:"喜好倾向", numeric:"数量数字", state:"状态事实", event:"事件计划",
+             plant:"植物", work:"工作通勤", food:"饮食", budget:"预算开销", residence:"住所",
+             travel:"出行", health:"健康", finance:"财务", family:"家庭", education:"学习",
+             sport:"运动", life:"生活", schedule:"日程", other:"其他事实"};
+  return m[k] || k;
+}
+
+function chainSvg(c){
+  const vs = c.versions || [];
+  // 只画最多 4 个有代表性的版本，避免过宽；当前有效值一定放在最后
+  let pick = vs;
+  if(vs.length > 4){
+    pick = vs.slice(0, 3).concat([vs[vs.length - 1]]);
+  }
+  const n = pick.length;
+  const W = 560, colW = Math.min(150, Math.floor((W - 30) / Math.max(n, 1)));
+  const H = 158;
+  const activeIdx = (() => { for(let i=pick.length-1;i>=0;i--){ if(pick[i].status === "active") return i; } return pick.length-1; })();
+  let out = `<div class="chain-block"><div class="chain-head"><span class="chain-title">版本链 #${esc(c.slot_id)} · ${vs.length} 个版本</span><span class="chain-badge">当前有效值在最后</span></div>`;
+  out += `<svg class="chain-svg" viewBox="0 0 ${W} ${H}">`;
+  out += `<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/></marker></defs>`;
+  for(let i=0;i<n;i++){
+    const cx = 18 + colW/2 + i*colW;
+    if(i > 0){
+      out += `<line x1="${cx - colW + 52}" y1="56" x2="${cx - 50}" y2="56" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#arr)"/>`;
+    }
+  }
+  pick.forEach((v, i) => {
+    const cx = 18 + colW/2 + i*colW;
+    const isCur = (i === activeIdx);
+    const fill = isCur ? "#eef4ff" : (v.status === "active" ? "#f0fdfa" : "#f1f5f9");
+    const stroke = isCur ? "#2563eb" : "#cbd5e1";
+    const short = shortText(v.fact, Math.max(8, Math.floor(colW/14)));
+    const short2 = v.fact.length > Math.floor(colW/14) ? shortText(v.fact.slice(Math.floor(colW/14)), Math.max(8, Math.floor(colW/14))) : "";
+    out += `<g><title>${esc(v.fact)}（生效 ${esc(v.valid_from)}）</title>`;
+    out += `<rect x="${cx - colW/2 + 11}" y="28" width="${colW - 24}" height="56" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="${isCur ? 2 : 1.2}"/>`;
+    out += `<text x="${cx}" y="49" text-anchor="middle" class="node-label">${esc(short)}</text>`;
+    out += `<text x="${cx}" y="67" text-anchor="middle" class="node-sub">${esc(short2)}</text>`;
+    out += `<text x="${cx}" y="104" text-anchor="middle" class="node-sub">${isCur ? "现在：" : ""}${esc(v.valid_from || "")}</text>`;
+    out += `<text x="${cx}" y="122" text-anchor="middle" class="node-sub" fill="${isCur ? "#2563eb" : "#94a3b8"}">${isCur ? "现行有效" : statusLabel(v.status)}</text></g>`;
+  });
+  out += `</svg></div>`;
+  return out;
+}
+
+function statusLabel(s){
+  return {active:"有效", superseded:"已被替代", invalidated:"已更正作废", archived:"已归档"}[s] || s;
+}
+
+function renderTimeline(){
+  const items = memoryCache.timeline || [];
+  if(!items.length){ $("tab-timeline").innerHTML = `<div class="empty">还没有记忆。去左边聊几句，或点右上角「一键体验示例」。</div>`; return; }
+  $("tab-timeline").innerHTML = `<div class="timeline">` + items.slice(0, 80).map(it =>
+    `<div class="tl-item"><span class="tl-dot ${it.status === 'active' ? 'active' : ''}"></span>` +
+    `<div class="tl-date">生效 ${esc(it.valid_from || it.stated_at)} · 记录于 ${esc(it.stated_at)}<span class="badge ${it.status === 'active' ? 'active' : 'old'}">${esc(statusLabel(it.status))}</span></div>` +
+    `<div class="tl-fact">${esc(it.fact)}</div></div>`
+  ).join("") + `</div>`;
+}
+
+function renderList(){
+  const q = ($("listSearch") ? $("listSearch").value : "").trim().toLowerCase();
+  let items = (memoryCache.timeline || []).slice().sort((a,b) => (a.status === "active" ? -1 : 1) - (b.status === "active" ? -1 : 1));
+  if(q) items = items.filter(x => (x.fact || "").toLowerCase().includes(q));
+  let html = `<input class="search-box" id="listSearch" placeholder="搜索记忆关键词，比如 房租 / 咖啡 / 预算" value="${esc(q)}">`;
+  html += `<div style="font-size:12px;color:#64748b;margin-bottom:6px">共 ${items.length} 条</div>`;
+  if(!items.length) html += `<div class="empty">没有匹配的记忆</div>`;
+  items.slice(0, 60).forEach(it => {
+    html += `<div style="padding:8px 10px;border-bottom:1px solid #f1f5f9">
+      <div>${esc(it.fact)}<span class="badge ${it.status === 'active' ? 'active' : 'old'}">${esc(statusLabel(it.status))}</span></div>
+      <div style="font-size:11.5px;color:#64748b">生效 ${esc(it.valid_from)}${it.valid_to ? " 至 " + esc(it.valid_to) : " 起至今"}</div></div>`;
+  });
+  $("tab-list").innerHTML = html;
+  const el = $("listSearch");
+  if(el && document.activeElement !== el && q){
+    el.focus(); el.setSelectionRange(el.value.length, el.value.length);
+  }
+  if(el) el.oninput = () => renderList();
+}
+
+document.querySelectorAll(".tab").forEach(btn => btn.onclick = () => {
+  document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  currentTab = btn.dataset.tab;
+  ["chains","timeline","list"].forEach(k => $("tab-"+k).style.display = k === currentTab ? "block" : "none");
+  renderTab();
+});
+
+// ---------------- 对话与流式 ----------------
+const QUICK = ["一键体验示例记忆", "我每月通勤预算现在是多少？", "以前是多少？", "我喜欢喝什么咖啡？", "帮我算一下 128 × 45 是多少？"];
+function renderQuick(){
+  $("quickChips").innerHTML = QUICK.map(q => `<span class="qchip" data-q="${esc(q)}">${esc(q)}</span>`).join("");
+  document.querySelectorAll(".qchip").forEach(el => el.onclick = () => {
+    const q = el.dataset.q;
+    if(q === "一键体验示例记忆"){ return loadDemo(); }
+    sendChat(q);
+  });
+}
+renderQuick();
+
+function appendUser(text){
+  const d = document.createElement("div");
+  d.className = "msg user";
+  d.innerHTML = `<div class="bubble">${esc(text)}</div>`;
+  $("messages").appendChild(d);
+  scrollBottom();
+}
+
+function newAssistantBubble(){
+  const d = document.createElement("div");
+  d.className = "msg assistant";
+  d.innerHTML = `<div class="bubble"><div class="status-line"><span class="spin"></span><span class="st">准备中…</span></div></div>
+    <div class="tools"></div><div class="trace-slot"></div>`;
+  $("messages").appendChild(d);
+  scrollBottom();
+  return d;
+}
+
+function scrollBottom(){ $("messages").scrollTop = $("messages").scrollHeight; }
+
+async function sendChat(text){
+  text = (text || $("input").value).trim();
+  if(!text || sending) return;
+  sending = true; $("sendBtn").disabled = true; $("input").value = "";
+  appendUser(text);
+  const bubble = newAssistantBubble();
+  const box = bubble.querySelector(".bubble");
+  const tools = bubble.querySelector(".tools");
+  const traceSlot = bubble.querySelector(".trace-slot");
+  let recallData = null;
+  try{
+    const r = await fetch("/api/chat", {method:"POST", headers:{"Content-Type":"application/json", "Accept":"text/event-stream"}, body:JSON.stringify({message:text})});
+    const reader = r.body.getReader();
+    const dec = new TextDecoder("utf-8");
+    let buf = "";
+    while(true){
+      const {value, done} = await reader.read();
+      if(done) break;
+      buf += dec.decode(value, {stream:true});
+      let idx;
+      while((idx = buf.indexOf("\n\n")) !== -1){
+        const raw = buf.slice(0, idx).replace(/^data:\s*/, "");
+        buf = buf.slice(idx + 2);
+        if(!raw.trim()) continue;
+        const ev = JSON.parse(raw);
+        if(ev.type === "status"){
+          const st = box.querySelector(".st"); if(st) st.textContent = ev.text;
+          scrollBottom();
+        }else if(ev.type === "recall"){
+          recallData = ev.data;
+        }else if(ev.type === "tool"){
+          const tl = document.createElement("div");
+          tl.className = "tool-line";
+          tl.textContent = "调用工具：" + ev.label + (ev.args && ev.args.expr ? "（" + ev.args.expr + "）" : "");
+          tools.appendChild(tl);
+          scrollBottom();
+        }else if(ev.type === "answer"){
+          box.innerHTML = esc(ev.data.answer);
+          if(recallData) traceSlot.innerHTML = traceHtml(recallData);
+        }else if(ev.type === "done"){
+          updateStats(ev.stats); updatePending(ev.stats);
+          refreshStatus(); refreshMemory();
+        }else if(ev.type === "error"){
+          box.innerHTML = `<span class="err-text">出错了：${esc(ev.text)}</span>`;
+        }
+        scrollBottom();
+      }
+    }
+  }catch(e){
+    box.innerHTML = `<span class="err-text">连接中断：${esc(e.message)}</span>`;
+  }finally{
+    sending = false; $("sendBtn").disabled = false; $("input").focus();
+    refreshMemory();
+  }
+}
+
+function traceHtml(d){
+  let h = `<details class="trace-card"><summary>它是怎么想起这些的？（展开看看）</summary>`;
+  if(d.highlights && d.highlights.length){
+    h += `<div style="margin-top:5px;color:#334155">这次回忆起来的事：</div>`;
+    h += d.highlights.slice(0,4).map(f => `<span class="chip">${esc(shortText(f, 44))}</span>`).join("");
+  }else{
+    h += `<div style="margin-top:4px">这次没有找到高度相关的旧记忆，主要靠对话内容回答。</div>`;
+  }
+  if(d.rewritten) h += `<div style="margin-top:5px"><span class="tag">追问理解</span>把这句理解成了「${esc(d.rewritten)}」</div>`;
+  if(d.sections && d.sections.length) h += `<div style="margin-top:4px;color:#64748b">参考了：${esc(d.sections.join("、"))}</div>`;
+  h += `</details>`;
+  return h;
+}
+
+$("sendBtn").onclick = () => sendChat();
+$("input").addEventListener("keydown", e => {
+  if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); sendChat(); }
+});
+
+// ---------------- 工具栏动作 ----------------
+async function loadDemo(){
+  const r = await api("/api/demo", {});
+  if(r.ok){
+    alert("已加入 " + r.queued + " 段示例生活对话。\n系统正在后台把它们整理成记忆（首次约 1–2 分钟，进度看输入框上方黄条）。\n整理好后试试问：「我现在的通勤预算多少？」再问「以前是多少？」");
+    refreshMemory(); refreshStatus();
+  }
+}
+$("demoBtn").onclick = () => confirmBox("一键体验示例", "会加入 5 段虚构的中文生活对话（阳台植物、通勤预算、咖啡口味等），后台自动整理记忆。不影响你已有的对话。", loadDemo);
+
+$("forgetBtn").onclick = () => confirmBox("整理旧记忆", "把超过 180 天的旧状态事实软归档（不物理删除，历史时刻仍能查到）。要按这个策略整理吗？", async () => {
+  const r = await api("/api/forget", {ttl_days: 180});
+  alert("整理完成：归档了 " + (r.archived || 0) + " 条旧记忆。当前有效 " + (r.stats ? r.stats.active : 0) + " 条。");
+  refreshMemory();
+});
+
+$("resetBtn").onclick = () => confirmBox("清空重来", "确定清空当前所有记忆与聊天记录吗？模型 Key 和已经抽取过的缓存会保留，下次重新学习会快很多。", async () => {
+  await api("/api/reset", {confirm: true});
+  $("messages").innerHTML = "";
+  refreshMemory(); refreshStatus();
+});
+
+// ---------------- 设置弹窗 ----------------
+function openCfg(){
+  api("/api/status").then(s => {
+    $("cfgBase").value = s.base_url || "";
+    $("cfgModel").value = s.model || "";
+    $("cfgKey").value = s.masked_key || "";
+    $("testResult").textContent = "";
+  });
+  $("cfgMask").classList.add("show");
+}
+$("openCfgBtn").onclick = openCfg;
+$("closeCfgBtn").onclick = () => $("cfgMask").classList.remove("show");
+
+$("testCfgBtn").onclick = async () => {
+  $("testResult").className = "";
+  $("testResult").innerHTML = `<span class="spin"></span> 正在尝试连接…`;
+  const r = await api("/api/config/test", {base_url:$("cfgBase").value, api_key:$("cfgKey").value, model:$("cfgModel").value});
+  if(r.ok){
+    $("testResult").className = "ok-text";
+    $("testResult").textContent = "连接成功！模型回复：" + r.reply + "（耗时 " + r.latency_ms + " ms）";
+  }else{
+    $("testResult").className = "err-text";
+    $("testResult").textContent = "连不上：" + (r.error || "未知错误");
+  }
+};
+
+$("saveCfgBtn").onclick = async () => {
+  const r = await api("/api/config", {base_url:$("cfgBase").value, api_key:$("cfgKey").value, model:$("cfgModel").value});
+  if(r.ok){
+    $("cfgMask").classList.remove("show");
+    refreshStatus(); refreshMemory();
+  }else{
+    $("testResult").className = "err-text";
+    $("testResult").textContent = r.error || "保存失败";
+  }
+};
+
+// 恢复历史聊天记录（用户与助手成对插入）
+async function loadChatHistory(){
+  try{
+    const r = await api("/api/chat_history");
+    const msgs = $("messages");
+    (r.chat || []).forEach(t => {
+      const u = document.createElement("div"); u.className = "msg user";
+      u.innerHTML = `<div class="bubble">${esc(t.user)}</div>`;
+      const a = document.createElement("div"); a.className = "msg assistant";
+      a.innerHTML = `<div class="bubble">${esc(t.assistant)}</div><div class="meta">${esc(t.date || "")}</div>`;
+      msgs.appendChild(u); msgs.appendChild(a);
+    });
+    scrollBottom();
+  }catch(e){}
+}
+loadChatHistory();
+refreshStatus();
+refreshMemory();
+// 支持通过 #chains / #timeline / #list 指定初始页签
+(function(){
+  const h = (location.hash || "").replace("#", "");
+  if(h === "settings"){ openCfg(); return; }
+  if(["chains","timeline","list"].includes(h)){
+    const btn = document.querySelector('.tab[data-tab="' + h + '"]');
+    if(btn) btn.click();
+  }
+})();
+setInterval(() => { refreshStatus(); refreshMemory(); }, 4000);
+</script>
+</body>
+</html>

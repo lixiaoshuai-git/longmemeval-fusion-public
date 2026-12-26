@@ -9,9 +9,9 @@
 
 | 项 | 结果 |
 |---|---|
-| 自动化用例 | **119 例，21 个文件**，全部离线（不调 LLM、不联网） |
-| 本地执行（golden 夹具在本地） | `119 passed` |
-| 干净检出 / CI（无 `ref/`、无 `results/`，golden 夹具不入 `main`） | **116 passed, 3 skipped** |
+| 自动化用例 | **126 例，22 个文件**，全部离线（不调 LLM、不联网） |
+| 本地执行（golden 夹具在本地） | `126 passed` |
+| 干净检出 / CI（无 `ref/`、无 `results/`，golden 夹具不入 `main`） | **123 passed, 3 skipped** |
 | CI | Python **3.10 / 3.11 矩阵**跑 pytest，另加 `audit_leakage.py --strict` 门禁；运行记录见仓库 Actions |
 | 回归指纹 | 500 题回放 **0 语义漂移 / 0 cache-miss** |
 | 泄漏审计 | `--strict` 退出码 0，结论“提示词无评测集原句” |
@@ -20,7 +20,7 @@
 
 跳过项说明：干净检出 / CI 共跳过 3 例——`test_splits.py` 1 例（缺 `ref/` 数据集）与
 `test_golden_context.py` 2 例（golden 夹具含题库原文与抽取缓存，结项后移出版本控制，
-仅保留在作者本地）。本机保留了夹具，故本地为 119 例全过。
+仅保留在作者本地）。本机保留了夹具，故本地为 126 例全过。
 
 ## 2. 如何复现
 
@@ -61,8 +61,9 @@ CI 配置：`.github/workflows/tests.yml`。两个任务——`test`（3.10 / 3.
 | `test_golden_context.py` | 2 | 15 题代表性样本的上下文逐字段对 golden | B.5 回归门禁 |
 | `test_evolve_time.py` | 2 | `evolve` 必须保留规则解析出的时间 | B.1 时间几何 |
 | `test_quickstart_example.py` | 1 | 文档引用的 `examples/quickstart.py` 真能跑 | 文档质量 |
+| `test_memory_studio.py` | 7 | 用户层（Memory Studio）：慢抽取下入队仍毫秒级、重启重放零模型调用、助手复述不写入记忆、追问改写、工具循环、Key 掩码、SSE/HTTP 接口 | 用户层低耦合 |
 
-合计：**119 例**。覆盖写入五步（抽取后的时间/关系/落库为确定性部分）、
+合计：**126 例**。覆盖写入五步（抽取后的时间/关系/落库为确定性部分）、
 查询七步（计划/算子/召回/守卫/渲染）、遗忘、接口门面、交互入口、
 可靠性与回归基线。
 
@@ -71,7 +72,7 @@ CI 配置：`.github/workflows/tests.yml`。两个任务——`test`（3.10 / 3.
 1. **干净检出 + 全新环境**：`git archive` 解包到临时目录，在只装
    `requirements.txt` + `requirements-dev.txt` 的新虚拟环境里跑 pytest：
    结项时点（夹具入库）为 **118 passed / 1 skipped**；当前 `main`（golden
-   夹具移出版本控制）为 **116 passed / 3 skipped**，`audit_leakage.py --strict`
+   夹具移出版本控制）为 **116 passed / 3 skipped**（不含后续新增用户层 6 例时；含用户层则为 **123 passed / 3 skipped**），`audit_leakage.py --strict`
    退出 0，`examples/quickstart.py` 正常输出——测试不依赖本地缓存、`ref/`
    或任何未声明的依赖。
 2. **回归指纹**：用 500 题抽取缓存回放，`语义漂移 0 / 仅格式漂移 0 /
