@@ -1,0 +1,32 @@
+# 凭证：绝不提交
+# 数据与结果：体积大，且官方数据不应再分发
+# 运行产物
+*.env
+*.eval-results-*
+*.jsonl
+*.log
+*.pyc
+.env
+.venv/
+__pycache__/
+data/
+experiments/
+ref/
+results/
+venv/
+
+# 幻灯片工具缓存
+.cache/
+.slidep/
+
+# 以下材料本地保留、但不进 main（精简仓库约定）
+ppt/
+deliverables/
+docs/project-truth-report.html
+docs/project-review-v3.4.5.html
+docs/v35-plan.html
+docs/layer1-temporal-semantics.html
+# golden 回归夹具：含 15 题题库原文与抽取缓存，本地有则跑、CI 无则跳过
+tests/fixtures/golden_cache.json
+tests/fixtures/golden_context.json
+tests/fixtures/golden_instances.json.gz

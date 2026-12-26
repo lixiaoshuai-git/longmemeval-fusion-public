@@ -1,0 +1,41 @@
+<svg width="100%" viewBox="0 0 680 300" role="img" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title>双层记忆：事实层可计算，证据层可回查</title>
+<desc>对话在写入时被编译成事实层，包含 Event、Slot 版本链与双时间轴；证据层逐字保留原始轮次。读取时先在事实层计算，缺细节再回证据层找原话。</desc>
+<defs>
+<marker id="arrow2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M2 1L8 5L2 9" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</marker>
+</defs>
+
+<text x="40" y="28" font-size="13" font-weight="500" fill="#334155">一座记忆库，两层职责</text>
+
+<rect x="40" y="46" width="286" height="196" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="0.5"/>
+<text x="56" y="70" font-size="13" font-weight="500" fill="#334155">事实层 · 可计算</text>
+
+<rect x="56" y="86" width="254" height="30" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+<text x="68" y="101" font-size="12" fill="#04342C" dominant-baseline="central">Event：主语 / 谓词 / 值 + 原句</text>
+<rect x="56" y="122" width="254" height="30" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+<text x="68" y="137" font-size="12" fill="#04342C" dominant-baseline="central">Slot：同主谓的版本链</text>
+<rect x="56" y="158" width="254" height="30" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+<text x="68" y="173" font-size="12" fill="#04342C" dominant-baseline="central">双时间轴：何时为真 / 何时被说</text>
+<text x="56" y="214" font-size="11.5" fill="#64748B">计数、求和、时刻查询、现值、最值在这里算</text>
+<text x="56" y="232" font-size="11.5" fill="#64748B">结果要么正确，要么明确说不可信</text>
+
+<rect x="354" y="46" width="286" height="196" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="0.5"/>
+<text x="370" y="70" font-size="13" font-weight="500" fill="#334155">证据层 · 可回查</text>
+
+<rect x="370" y="86" width="254" height="30" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.5"/>
+<text x="382" y="101" font-size="12" fill="#334155" dominant-baseline="central">原始轮次逐字保留</text>
+<rect x="370" y="122" width="254" height="30" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.5"/>
+<text x="382" y="137" font-size="12" fill="#334155" dominant-baseline="central">句子级摘录（轮次内二次定位）</text>
+<rect x="370" y="158" width="254" height="30" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.5"/>
+<text x="382" y="173" font-size="12" fill="#334155" dominant-baseline="central">命中轮次全文（信息损失兜底）</text>
+<text x="370" y="214" font-size="11.5" fill="#64748B">回答需要原句、选项、语气时回到这里</text>
+<text x="370" y="232" font-size="11.5" fill="#64748B">也是评审与调试时的审计依据</text>
+
+<line x1="326" y1="146" x2="350" y2="146" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#arrow2)"/>
+<line x1="350" y1="160" x2="326" y2="160" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#arrow2)"/>
+<text x="330" y="132" font-size="10.5" fill="#64748B">回查</text>
+
+<text x="40" y="272" font-size="12" fill="#475569">写入：对话 → 事实层（LLM 抽取与判关系）＋ 证据层（原文）。读取：先在事实层算，缺细节再回证据层找原话。</text>
+</svg>

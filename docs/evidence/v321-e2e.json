@@ -1,0 +1,71 @@
+{
+  "n": 500,
+  "warm_tags": [
+    "v320",
+    "r2",
+    "r3",
+    "r4"
+  ],
+  "cold_tags": [
+    "cold1",
+    "cold2"
+  ],
+  "warm_scores": [
+    90.0,
+    89.6,
+    90.0,
+    89.6
+  ],
+  "cold_scores": [
+    90.2,
+    89.6
+  ],
+  "warm_mean": 89.8,
+  "warm_sd": 0.23,
+  "cold_mean": 89.9,
+  "runs": {
+    "v320": {
+      "overall": 90.0,
+      "test": 88.35,
+      "dev": 91.63,
+      "events": 38.1,
+      "evidence": 21.9
+    },
+    "r2": {
+      "overall": 89.6,
+      "test": 88.76,
+      "dev": 90.44,
+      "events": 38.1,
+      "evidence": 21.9
+    },
+    "r3": {
+      "overall": 90.0,
+      "test": 88.35,
+      "dev": 91.63,
+      "events": 38.1,
+      "evidence": 21.9
+    },
+    "r4": {
+      "overall": 89.6,
+      "test": 89.16,
+      "dev": 90.04,
+      "events": 38.1,
+      "evidence": 21.9
+    },
+    "cold1": {
+      "overall": 90.2,
+      "test": 88.76,
+      "dev": 91.63,
+      "events": 38.1,
+      "evidence": 21.9
+    },
+    "cold2": {
+      "overall": 89.6,
+      "test": 88.76,
+      "dev": 90.44,
+      "events": 38.1,
+      "evidence": 21.9
+    }
+  },
+  "note": "热轮共享同一份抽取缓存；冷轮各自重建。sd 为样本标准差。"
+}
